@@ -96,6 +96,8 @@
   #acc { background: linear-gradient(180deg, var(--panel2), var(--panel)); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-bottom: 12px; } #acc:empty { display: none; }
   #acc .row { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; } #acc .row b { font-size: 22px; }
   .accbar { height: 10px; border-radius: 6px; background: var(--red); overflow: hidden; margin: 8px 0; direction: rtl; } .accbar i { display: block; height: 100%; background: var(--green); border-inline-end: 2px solid var(--bg); }
+  .accrow { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: baseline; font-size: 13px; padding: 5px 0; border-top: 1px solid var(--line); } .accrow b { font-size: 16px; grid-row: span 2; align-self: center; } .accrow .mute { font-size: 11.5px; }
+  #acc small { margin-top: 6px; } #acc small b { color: var(--text); font-weight: 500; }
   #acc small { color: var(--mute); font-size: 11.5px; display: block; line-height: 1.6; } #acc select { padding: 1px 4px; font-size: 12px; border-radius: 6px; }
   details.sec { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r); margin-bottom: 10px; overflow: hidden; }
   details.sec > summary { padding: 12px 14px; font-size: 14px; font-weight: 600; }
@@ -486,14 +488,18 @@ function render() {
     <div class="stat"><b class="num ${pf.sumR > 0 ? 'up' : pf.sumR < 0 ? 'down' : ''}">${pf.n ? sgn(pf.sumR, 1) + 'R' : '–'}</b><small>${pf.n ? `תוצאה · ${pf.wins}/${pf.n} ברווח` : 'עוד אין תוצאות'}</small></div>`;
   $('brainCnt').textContent = state.brain.samples.toLocaleString('en');
 
-  // how often the bot was right, graded as a short trade: within 15 minutes of the signal the price must reach
-  // +10% on the money at the chosen leverage (fees included) before a move against it big enough to liquidate
-  const sh = pf.short || [], lev = accLev(), need = 10 / lev + (pf.fee || 0.11), liq = 95 / lev;
-  const hit = (path) => { for (const [fav, adv] of path) { if (adv >= liq) return false; if (fav >= need) return true; } return false; };
-  const okN = sh.filter(hit).length, okP = sh.length ? Math.round(100 * okN / sh.length) : 0;
-  const accHtml = sh.length ? `<div class="row"><span class="up">הבוט צדק <b class="num">${okP}%</b></span><span class="down"><b class="num">${100 - okP}%</b> טעה</span></div>
+  // how often the bot was right on short trades (15 minutes), counting both its "enter" and its "don't enter" calls.
+  // The grading itself is done on the server (accTable in engine.js).
+  const A = pf.acc || {}, levList = A.list || [10], lev = levList.includes(accLev()) ? accLev() : 10, fee = A.fee || 0.11;
+  const [eOk, sOk] = A.levs?.[lev] || [0, 0], eN = A.eN || 0, sN = A.sN || 0, allN = eN + sN, okP = allN ? Math.round(100 * (eOk + sOk) / allN) : 0;
+  const pc = (a, b) => b ? Math.round(100 * a / b) + '%' : '–';
+  const accHtml = allN ? `<div class="row"><span class="up">הבוט צדק <b class="num">${okP}%</b></span><span class="down"><b class="num">${100 - okP}%</b> טעה</span></div>
     <div class="accbar"><i style="width:${okP}%"></i></div>
-    <small>נבדק כעסקה קצרה: צדק = בתוך 15 דקות מהאיתות המחיר הגיע לרווח של 10% על הכסף, אחרי עמלות. לא הגיע בזמן, או הגיע קודם לחיסול = טעות. במינוף <select id="accLev">${[1, 2, 3, 5, 10, 15, 20, 25, 50, 75, 100].map((v) => `<option ${v === lev ? 'selected' : ''}>${v}</option>`).join('')}</select> צריך תזוזה של <span class="num">${need.toFixed(2)}%</span> במחיר. <span class="num">${okN}</span> מתוך <span class="num">${sh.length}</span> איתותים.</small>`
+    <div class="accrow"><span>אמר להיכנס</span><b class="num">${pc(eOk, eN)}</b><span class="mute">צדק ב-<span class="num">${eOk}</span> מתוך <span class="num">${eN}</span></span></div>
+    <div class="accrow"><span>אמר לא להיכנס</span><b class="num">${pc(sOk, sN)}</b><span class="mute">${sN ? `צדק ב-<span class="num">${sOk}</span> מתוך <span class="num">${sN}</span>` : 'נאסף, יופיע בקרוב'}</span></div>
+    <small>הכול נבדק כעסקה קצרה של 15 דקות מרגע האיתות, אחרי עמלות. <b>אמר להיכנס</b> וצדק = המחיר הגיע לרווח של 10% על הכסף. <b>אמר לא להיכנס</b> וצדק = מי שהיה נכנס היה מפסיד לפחות 4% על הכסף לפני שהגיע ל-10% רווח.
+    במינוף <select id="accLev">${levList.map((v) => `<option ${v === lev ? 'selected' : ''}>${v}</option>`).join('')}</select> רווח של 10% הוא תזוזה של <span class="num">${(10 / lev + fee).toFixed(2)}%</span> במחיר, והפסד של 4% הוא <span class="num">${Math.max(0.01, 4 / lev - fee).toFixed(2)}%</span> נגדך.
+    ${A.since ? `מקרי "לא להיכנס" נאספים מ-${timeHe(A.since)}.` : ''} ${sN > 3 * eN ? 'יש הרבה יותר מקרי "לא להיכנס" מכניסות, ולכן הם קובעים את רוב האחוז הכולל.' : ''}</small>`
     : '<small>אחוזי ההצלחה לעסקאות קצרות יופיעו כאן 15 דקות אחרי האיתות הראשון.</small>';
   if ($('acc').dataset.h !== accHtml) { $('acc').dataset.h = accHtml; $('acc').innerHTML = accHtml; }
 

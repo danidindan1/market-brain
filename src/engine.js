@@ -50,6 +50,7 @@ export class Engine extends EventEmitter {
     this.trigReady = false;
     this.feed = [];       // crossovers on the last closed bar, with odds and a verdict
     this.liveFeed = [];   // the same, for the bar that is still forming (preview only, never opens a signal)
+    this.skips = [];      // crossovers the bot said NOT to enter, kept so we can check whether skipping them was right
     this.liveT = null;
     this.status = { phase: 'starting', done: 0, total: 0, lastScan: null, nextScan: null, error: null };
     this.scanning = false;
@@ -65,6 +66,7 @@ export class Engine extends EventEmitter {
       this.saved = j.brain?.nf === NF ? j.coins || {} : {};
       this.open = j.open || [];
       this.history = j.history || [];
+      this.skips = j.skips || [];
     } catch { /* first run */ }
   }
 
@@ -74,7 +76,7 @@ export class Engine extends EventEmitter {
       const coins = {};
       for (const c of this.coins.values()) coins[c.sym] = c.nextTrainT;
       const tmp = this.cfg.stateFile + '.tmp';
-      fs.writeFileSync(tmp, JSON.stringify({ tf: this.cfg.tf, brain: this.brain, coins, open: this.open, history: this.history }));
+      fs.writeFileSync(tmp, JSON.stringify({ tf: this.cfg.tf, brain: this.brain, coins, open: this.open, history: this.history, skips: this.skips }));
       fs.renameSync(tmp, this.cfg.stateFile);
     } catch (e) { console.error('save failed:', e.message); }
   }
@@ -135,6 +137,7 @@ export class Engine extends EventEmitter {
       for (const coin of this.coins.values()) this.summarize(coin, inds.get(coin.sym));
       inds.clear();
       this.feed = this.buildFeed();
+      this.recordSkips();
       this.save();
 
       this.status = { ...this.status, phase: 'live', error: null };
@@ -269,18 +272,55 @@ export class Engine extends EventEmitter {
 
   // Short-trade report card: for every signal, what the price did minute by minute in the 15 minutes after
   // the entry. Stored once per signal as [best move in favour %, worst move against %] per minute.
+  // The same is done for every "don't enter" crossover, so skips can be graded too.
   async gradeShort() {
     const now = Date.now();
-    for (const sig of [...this.open, ...this.history]) {
-      if (sig.s15 || !sig.barT) continue;
-      const t0 = sig.barT + this.tfMs;                 // the signal fires when its bar closes
-      if (t0 + 15 * 6e4 > now) continue;
+    const todo = [...this.open, ...this.history, ...this.skips]
+      .filter((sig) => !sig.s15 && sig.barT && sig.barT + this.tfMs + 15 * 6e4 <= now)   // the signal fires when its bar closes
+      .slice(0, 60);                                                                       // a backlog is worked off over several rounds
+    await pool(todo, 4, async (sig) => {
+      const t0 = sig.barT + this.tfMs;
       try {
         const c = (await getKlines(sig.sym, '1', 15, t0 + 15 * 6e4 - 1)).filter((k) => k.t >= t0);
         const p = (x) => +((x / sig.entry) * 100).toFixed(3);
         sig.s15 = c.map((k) => (sig.side > 0 ? [p(k.h - sig.entry), p(sig.entry - k.l)] : [p(sig.entry - k.l), p(k.h - sig.entry)]));
       } catch { /* try again on the next round */ }
+    });
+    if (todo.length) this.accCache = null;
+  }
+
+  // Remember every "don't enter" verdict on the last closed bar (once per coin, bar and direction).
+  recordSkips() {
+    const ids = (this.skipIds ||= new Set(this.skips.map((x) => x.id)));
+    for (const f of this.feed) {
+      if (f.verdict !== 0) continue;
+      const id = `${f.sym}-${f.barT}-${f.side}`;
+      if (ids.has(id)) continue;
+      ids.add(id);
+      this.skips.push({ id, sym: f.sym, side: f.side, entry: f.entry, barT: f.barT });
     }
+    if (this.skips.length > 5000) for (const x of this.skips.splice(0, this.skips.length - 5000)) ids.delete(x.id);
+  }
+
+  // How often the bot was right on short trades (15 minutes), per leverage:
+  //  - "enter" signal: right if price reached +10% on the money (fees included) before a liquidation-size move against it
+  //  - "don't enter" crossover: right if entering would have lost at least 4% on the money (fees included)
+  //    before reaching +10%; if both happen inside the same minute it counts against the bot
+  accTable() {
+    if (this.accCache && Date.now() - this.accCache.t < 10000) return this.accCache.v;
+    const fee = FEE_ROUNDTRIP * 100, list = [1, 2, 3, 5, 10, 15, 20, 25, 50, 75, 100];
+    const enters = [...this.open, ...this.history].filter((x) => x.s15).map((x) => x.s15);
+    const skips = this.skips.filter((x) => x.s15);
+    const levs = {};
+    for (const lev of list) {
+      const win = 10 / lev + fee, liq = 95 / lev, loss = Math.max(0.01, 4 / lev - fee);
+      const eHit = (path) => { for (const [f, a] of path) { if (a >= liq) return false; if (f >= win) return true; } return false; };
+      const sHit = (path) => { for (const [f, a] of path) { if (f >= win) return false; if (a >= loss) return true; } return false; };
+      levs[lev] = [enters.filter(eHit).length, skips.filter((x) => sHit(x.s15)).length];
+    }
+    const v = { list, levs, eN: enters.length, sN: skips.length, since: skips[0]?.barT ? skips[0].barT + this.tfMs : null, fee };
+    this.accCache = { t: Date.now(), v };
+    return v;
   }
 
   async liveCalc(coin) {
@@ -347,6 +387,7 @@ export class Engine extends EventEmitter {
         } catch (e) { console.error(`scan ${coin.sym}: ${e.message}`); }
       });
       this.feed = this.buildFeed();
+      this.recordSkips();
       for (const coin of this.coins.values()) coin.live = null;   // the bar they described has just closed
       this.liveFeed = [];
       for (const f of this.feed) {
@@ -425,7 +466,7 @@ export class Engine extends EventEmitter {
       brain: { ...this.brain.stats(), weights },
       // moves: net price move of every closed signal in percent (after fees), so the dashboard can grade them at any leverage
       perf: { n: h.length, wins, sumR: h.reduce((a, x) => a + x.r, 0), moves: h.map((x) => +(((x.side * (x.exit - x.entry)) / x.entry - FEE_ROUNDTRIP) * 100).toFixed(3)),
-        short: [...this.open, ...h].filter((x) => x.s15).map((x) => x.s15), fee: FEE_ROUNDTRIP * 100 },
+        acc: this.accTable() },
       open: this.open.map(({ s15, ...o }) => ({ ...o, price: this.coins.get(o.sym)?.price })),
       history: h.slice(0, 60).map(({ s15, ...x }) => x),
       feed: this.feed.slice(0, 80), feedTotal: this.feed.length,
