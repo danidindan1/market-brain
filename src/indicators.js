@@ -124,6 +124,28 @@ export function computeIndicators(c) {
 // https://www.tradingview.com/script/OxJJqZiN-Pivot-Points-High-Low-Missed-Reversal-Levels-LuxAlgo/
 // It walks the bars in order exactly like the Pine script does, so every value at bar i only uses bars up to i.
 // Returns the drawing (pivots, missed reversals, zig-zag, levels) and, per bar, the level that was active then.
+// ---------- Consolidation (sideways range) and breakouts ----------
+// A range starts when the last RANGE_LEN bars all fit inside RANGE_ATR x ATR (a random 20-bar stretch usually spans
+// about 5 ATR, so 3 ATR is a tight, sideways market). It lasts while candles close inside it; the first close above
+// the top is a breakout up, below the bottom a breakdown. A new range may only start after the previous one ended.
+// Walks bars in order, so a box and its breakout are only known from the bar where they happen.
+export const RANGE_LEN = 20, RANGE_ATR = 3;
+export function consolidations(c, atr, N = RANGE_LEN, K = RANGE_ATR) {
+  const boxes = [];
+  let box = null, lastEnd = -1;
+  for (let i = N; i < c.length; i++) {
+    if (!box && i - N > lastEnd) {
+      let hi = -Infinity, lo = Infinity;
+      for (let j = i - N; j < i; j++) { if (c[j].h > hi) hi = c[j].h; if (c[j].l < lo) lo = c[j].l; }
+      if (hi - lo <= K * atr[i - 1]) { box = { x1: i - N, x2: i - 1, top: hi, bot: lo, brk: 0 }; boxes.push(box); }
+    }
+    if (!box) continue;
+    box.x2 = i;
+    if (c[i].c > box.top || c[i].c < box.bot) { box.brk = c[i].c > box.top ? 1 : -1; lastEnd = i; box = null; }
+  }
+  return boxes;
+}
+
 export const PIVOT_LEN = 50;
 export function pivotLevels(c, L = PIVOT_LEN) {
   const n = c.length, lvl = new Float64Array(n).fill(NaN), lvlType = new Int8Array(n);

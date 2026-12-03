@@ -3,7 +3,7 @@
 import fs from 'fs';
 import path from 'path';
 import { EventEmitter } from 'events';
-import { computeIndicators, features, btcContext, label, outcome, crossKinds, evR, FEATURE_NAMES, NF, HORIZON, WARMUP, SL_ATR, TP_ATR, FEE_ROUNDTRIP } from './indicators.js';
+import { computeIndicators, consolidations, features, btcContext, label, outcome, crossKinds, evR, FEATURE_NAMES, NF, HORIZON, WARMUP, SL_ATR, TP_ATR, FEE_ROUNDTRIP } from './indicators.js';
 import { Brain } from './model.js';
 import { getSymbols, getKlines, getTickers, pool, INTERVAL_MS } from './bybit.js';
 
@@ -523,6 +523,11 @@ export class Engine extends EventEmitter {
       levels: P.levels.filter((l) => l.x2 >= from).map((l) => [T(Math.max(l.x1, from)), T(Math.min(l.x2, c.length - 1)), l.y, l.type]),
       est: P.est && vis(P.est.x) ? [T(P.est.x), P.est.y, P.est.type, T(c.length - 1)] : null,
     };
+    // sideways ranges and their breakouts; "active" = price is still inside the latest range right now
+    const boxes = consolidations(c, ind.atr).filter((b) => b.x2 >= from), lastI = c.length - 1;
+    out.ranges = boxes.map((b) => [T(Math.max(b.x1, from)), T(b.x2), b.top, b.bot, b.brk]);
+    const act = boxes.at(-1);
+    out.rangeNow = act && !act.brk && act.x2 === lastI ? { top: act.top, bot: act.bot, bars: act.x2 - act.x1 + 1 } : null;
     out.signals = [...this.open, ...this.history].filter((s) => s.sym === sym);
     return out;
   }

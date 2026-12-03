@@ -78,6 +78,7 @@
   .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 99px; font-size: 12px; color: var(--mute); background: transparent; border-color: var(--line); }
   .chip i { width: 12px; height: 4px; border-radius: 2px; opacity: .3; } .chip.on { color: var(--text); background: var(--panel2); } .chip.on i { opacity: 1; }
   #chart { flex: 1; min-height: 300px; direction: ltr; }
+  #rngNote { flex: none; margin: 0 12px 6px; padding: 6px 10px; border-radius: 10px; font-size: 12.5px; background: #fbbf2414; border: 1px solid #fbbf2455; color: var(--amber); } #rngNote:empty { display: none; } #rngNote b { color: var(--text); font-weight: 500; }
 
   #read { padding: 10px 12px 4px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .meter { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; min-width: 0; }
@@ -246,6 +247,7 @@
       </div>
     </div>
     <div id="layers"></div>
+    <div id="rngNote"></div>
     <div id="chart"></div>
     <div id="read"></div>
     <details class="more"><summary>סיכוי ל-TP במטבע הזה אחרי כל הצטלבות</summary><div id="odds"></div></details>
@@ -257,6 +259,7 @@
       <span><i style="background:#38bdf8"></i><i style="background:#c084fc"></i>Buy Sell Signal (קווים, B = קנייה, S = מכירה)</span>
       <span><i style="background:#22c55e99"></i><i style="background:#ef444499"></i>Buy Sell Volume – עמודות: קונים מול מוכרים</span>
       <span><i style="background:#22c55e88"></i><i style="background:#ef444488"></i>ביטחון המודל ללונג / שורט (בתחתית הגרף)</span>
+      <span>דשדוש ופריצה: קווים צהובים = גבולות אזור שבו המחיר נע הצידה (20 נרות בטווח של עד 3 ATR), חץ צהוב = הנר שנסגר מחוץ לאזור</span>
       <span>Pivots LuxAlgo: PH/PL = שיא/שפל, 👻 = היפוך שהוחמץ, קו מקווקו = זיג-זג, קווים אופקיים = רמות תמיכה/התנגדות, 👻? = הערכה שזזה עד שהיפוך מאושר</span>
     </div></details>
   </div>
@@ -323,12 +326,28 @@ const bvS = chart.addHistogramSeries({ priceScaleId: 'bv', priceLineVisible: fal
 chart.priceScale('bv').applyOptions({ scaleMargins: { top: 0.68, bottom: 0.18 }, visible: false });
 
 // Chart layers the user can switch on and off (the choice is remembered on this device).
-const LAYERS = [['ut', 'UT Bot', 'linear-gradient(90deg,#22c55e 50%,#ef4444 50%)'], ['vwap', 'VWAP', '#f59e0b'], ['bs', 'Buy Sell Signal', 'linear-gradient(90deg,#38bdf8 50%,#c084fc 50%)'], ['bv', 'Buy Sell Volume', 'linear-gradient(90deg,#22c55e99 50%,#ef444499 50%)'], ['pv', 'Pivots LuxAlgo', 'linear-gradient(90deg,#ef5350 50%,#26a69a 50%)'], ['prob', 'ביטחון המודל', 'linear-gradient(90deg,#22c55e88 50%,#ef444488 50%)']];
-let layers = { ut: 1, vwap: 1, bs: 1, bv: 1, pv: 1, prob: 0 };
+const LAYERS = [['ut', 'UT Bot', 'linear-gradient(90deg,#22c55e 50%,#ef4444 50%)'], ['vwap', 'VWAP', '#f59e0b'], ['bs', 'Buy Sell Signal', 'linear-gradient(90deg,#38bdf8 50%,#c084fc 50%)'], ['bv', 'Buy Sell Volume', 'linear-gradient(90deg,#22c55e99 50%,#ef444499 50%)'], ['rng', 'דשדוש ופריצה', '#fbbf24'], ['pv', 'Pivots LuxAlgo', 'linear-gradient(90deg,#ef5350 50%,#26a69a 50%)'], ['prob', 'ביטחון המודל', 'linear-gradient(90deg,#22c55e88 50%,#ef444488 50%)']];
+let layers = { ut: 1, vwap: 1, bs: 1, bv: 1, rng: 1, pv: 1, prob: 0 };
 try { Object.assign(layers, JSON.parse(localStorage.getItem('layers') || '{}')); } catch {}
 // LuxAlgo pivot drawing: dotted zig-zag, missed-reversal levels as short horizontal lines
-const zzS = chart.addLineSeries({ color: '#cbd5e199', lineWidth: 1, lineStyle: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
-let pvLines = [];
+const noScale = { autoscaleInfoProvider: () => null };   // overlay lines never stretch the price axis
+const zzS = chart.addLineSeries({ ...noScale, color: '#cbd5e199', lineWidth: 1, lineStyle: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+let pvLines = [], rngLines = [];
+// sideways ranges: a box (top and bottom line) for every range, and a mark where price broke out of it
+function drawRanges() {
+  rngLines.forEach((x) => chart.removeSeries(x)); rngLines = [];
+  const d = chartData, T = (t) => t / 1000 + TZ, now = d?.rangeNow;
+  $('rngNote').innerHTML = d && layers.rng && now ? `↔ מדשדש עכשיו כבר <b class="num">${now.bars}</b> נרות, בין <b class="num">${fmtP(now.bot)}</b> ל-<b class="num">${fmtP(now.top)}</b>. סגירה מעל <b class="num">${fmtP(now.top)}</b> = פריצה למעלה, מתחת ל-<b class="num">${fmtP(now.bot)}</b> = שבירה למטה.` : '';
+  if (!d?.ranges || !layers.rng) return;
+  d.ranges.forEach(([t1, t2, top, bot, brk], k) => {
+    const live = !brk && k === d.ranges.length - 1 && now;
+    for (const y of [top, bot]) {
+      if (T(t2) <= T(t1)) continue;
+      const ls = chart.addLineSeries({ ...noScale, color: live ? '#fbbf24' : '#fbbf2499', lineWidth: live ? 2 : 1, lineStyle: live ? 2 : 0, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+      ls.setData([{ time: T(t1), value: y }, { time: T(t2), value: y }]); rngLines.push(ls);
+    }
+  });
+}
 function drawPivots() {
   pvLines.forEach((x) => chart.removeSeries(x)); pvLines = [];
   const P = chartData?.pivots, T = (t) => t / 1000 + TZ;
@@ -338,7 +357,7 @@ function drawPivots() {
   zzS.setData(pts.filter((q, k) => !k || q.time > pts[k - 1].time));
   const seg = (t1, t2, y, type, est) => {
     if (T(t2) <= T(t1)) return;
-    const ls = chart.addLineSeries({ color: type > 0 ? '#ef535088' : '#26a69a88', lineWidth: 2, lineStyle: est ? 2 : 0, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    const ls = chart.addLineSeries({ ...noScale, color: type > 0 ? '#ef535088' : '#26a69a88', lineWidth: 2, lineStyle: est ? 2 : 0, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
     ls.setData([{ time: T(t1), value: y }, { time: T(t2), value: y }]); pvLines.push(ls);
   };
   for (const [t1, t2, y, type] of P.levels) seg(t1, t2, y, type, false);
@@ -349,7 +368,7 @@ function applyLayers() {
   utS.applyOptions({ visible: on('ut') }); vwapS.applyOptions({ visible: on('vwap') });
   bsFastS.applyOptions({ visible: on('bs') }); bsSlowS.applyOptions({ visible: on('bs') });
   bvS.applyOptions({ visible: on('bv') }); pLS.applyOptions({ visible: on('prob') }); pSS.applyOptions({ visible: on('prob') });
-  drawPivots();
+  drawPivots(); drawRanges();
   // the candles take over the space of every strip that is switched off
   chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.05, bottom: on('bv') && on('prob') ? 0.36 : on('bv') || on('prob') ? 0.22 : 0.05 } });
   chart.priceScale('bv').applyOptions({ scaleMargins: on('prob') ? { top: 0.68, bottom: 0.18 } : { top: 0.82, bottom: 0 } });
@@ -363,6 +382,7 @@ function drawMarks() {
   const snap = (t) => T(first + Math.floor((t - first) / ivMs) * ivMs);
   const marks = [];
   if (layers.ut) for (const [t, dir] of d.flips) marks.push({ time: T(t), position: dir > 0 ? 'belowBar' : 'aboveBar', color: dir > 0 ? '#22c55e88' : '#ef444488', shape: dir > 0 ? 'arrowUp' : 'arrowDown', size: 0.6 });
+  if (layers.rng && d.ranges) for (const [t1, t2, top, bot, brk] of d.ranges) if (brk) marks.push({ time: T(t2), position: brk > 0 ? 'belowBar' : 'aboveBar', color: '#fbbf24', shape: brk > 0 ? 'arrowUp' : 'arrowDown', size: 1.4, text: brk > 0 ? 'פריצה' : 'שבירה' });
   if (layers.pv && d.pivots) {
     for (const [t, y, type] of d.pivots.regs) marks.push({ time: T(t), position: type > 0 ? 'aboveBar' : 'belowBar', color: type > 0 ? '#ef5350' : '#26a69a', shape: type > 0 ? 'arrowDown' : 'arrowUp', size: 1, text: type > 0 ? 'PH' : 'PL' });
     for (const [t, y, type] of d.pivots.ghosts) marks.push({ time: T(t), position: type > 0 ? 'aboveBar' : 'belowBar', color: type > 0 ? '#ef5350' : '#26a69a', shape: 'circle', size: 0.6, text: '👻' });
@@ -399,6 +419,16 @@ chart.subscribeCrosshairMove((p) => {
 });
 
 let lastChartT = 0;
+// Open a coin on its latest candles (about 7px per candle: ~50 on a phone, up to 140 on a wide screen).
+// The user zooms out with the fingers / mouse wheel. If the chart is hidden (width 0) wait until it is shown,
+// otherwise the candles would be squeezed to the minimum width and the whole history would be on screen.
+let recentObs = null;
+function showRecent(len) {
+  const el = $('chart');
+  const go = () => { const w = el.clientWidth; if (!w) return false; const bars = Math.round(Math.max(40, Math.min(140, w / 7))); chart.timeScale().setVisibleLogicalRange({ from: len - bars, to: len + 3 }); return true; };
+  recentObs?.disconnect(); recentObs = null;
+  requestAnimationFrame(() => { if (go()) return; recentObs = new ResizeObserver(() => { if (go()) { recentObs.disconnect(); recentObs = null; } }); recentObs.observe(el); });
+}
 async function loadChart(keepView) {
   lastChartT = Date.now();
   const want = sym + '|' + iv;
@@ -420,13 +450,13 @@ async function loadChart(keepView) {
   const pr = (arr) => d.candles.map((k, i) => arr[i] == null ? null : { time: T(k[0]), value: arr[i] * 100 }).filter(Boolean);
   pLS.setData(pr(d.pL)); pSS.setData(pr(d.pS));
 
-  drawMarks(); drawPivots();
+  drawMarks(); drawPivots(); drawRanges();
 
   priceLines.forEach((l) => candles.removePriceLine(l)); priceLines = [];
   const o = d.signals.find((s) => !s.exitT);
   if (o) for (const [price, title, color] of [[o.entry, 'כניסה', '#60a5fa'], [o.sl, 'סטופ', '#ef4444'], [o.tp, 'יעד', '#22c55e']])
     priceLines.push(candles.createPriceLine({ price, title, color, lineWidth: 1, lineStyle: 2 }));
-  if (!keepView) chart.timeScale().setVisibleLogicalRange({ from: d.candles.length - 160, to: d.candles.length + 6 });
+  if (!keepView) showRecent(d.candles.length);
   const KN = { ut: 'UT Bot', vwap: 'VWAP', ssl: 'SSL', bs: 'Buy Sell Signal', bv: 'Buy Sell Volume', pv: 'Pivot LuxAlgo' };
   const oc = (o) => o ? `<td class="num">${o.n ? pct(o.coinTp) : '–'} <span class="mute">(${o.n})</span></td>` : '<td></td>';
   $('odds').innerHTML = d.odds ? `<table><tr><th>הצטלבות</th><th>לונג (מקרים)</th><th>שורט (מקרים)</th></tr>${Object.keys(KN).map((k) => `<tr><td>${KN[k]}</td>${oc(d.odds[k + ':1'])}${oc(d.odds[k + ':-1'])}</tr>`).join('')}</table>` : 'מוצג רק בנרות שהבוט לומד מהם.';
