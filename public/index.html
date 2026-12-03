@@ -172,7 +172,8 @@
     body[data-tab="sig"] #sidePane, body[data-tab="trades"] #tradesPane { display: block !important; }
     #tradesPane { max-height: none; }
     aside { background: none; }
-    #chart { height: 44dvh; min-height: 270px; flex: none; }
+    #chart { height: 46dvh; min-height: 270px; flex: none; }
+    #chartBar { order: 0; } #layers { order: 1; } #rngNote { order: 2; } #chart { order: 3; } #pulseCard { order: 4; margin-top: 10px; } #read { order: 5; } #center > details { order: 6; }
     header { gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; flex-wrap: wrap; } .spacer { display: none; }
     #scanInfo { order: 9; flex-basis: 100%; font-size: 11.5px; } #scanInfo:empty { display: none; }
     #soundBtn { margin-inline-start: auto; padding: 5px 10px; flex: none; } #soundBtn .lbl { display: none; }
@@ -419,13 +420,12 @@ chart.subscribeCrosshairMove((p) => {
 });
 
 let lastChartT = 0;
-// Open a coin on its latest candles (about 7px per candle: ~50 on a phone, up to 140 on a wide screen).
-// The user zooms out with the fingers / mouse wheel. If the chart is hidden (width 0) wait until it is shown,
+// Open a coin on its last 5 candles (the user asked for this); zooming out is done with the fingers / mouse wheel. If the chart is hidden (width 0) wait until it is shown,
 // otherwise the candles would be squeezed to the minimum width and the whole history would be on screen.
 let recentObs = null;
 function showRecent(len) {
   const el = $('chart');
-  const go = () => { const w = el.clientWidth; if (!w) return false; const bars = Math.round(Math.max(40, Math.min(140, w / 7))); chart.timeScale().setVisibleLogicalRange({ from: len - bars, to: len + 3 }); return true; };
+  const go = () => { if (!el.clientWidth) return false; chart.timeScale().setVisibleLogicalRange({ from: len - 5.5, to: len + 0.8 }); return true; };
   recentObs?.disconnect(); recentObs = null;
   requestAnimationFrame(() => { if (go()) return; recentObs = new ResizeObserver(() => { if (go()) { recentObs.disconnect(); recentObs = null; } }); recentObs.observe(el); });
 }
@@ -456,7 +456,7 @@ async function loadChart(keepView) {
   const o = d.signals.find((s) => !s.exitT);
   if (o) for (const [price, title, color] of [[o.entry, 'כניסה', '#60a5fa'], [o.sl, 'סטופ', '#ef4444'], [o.tp, 'יעד', '#22c55e']])
     priceLines.push(candles.createPriceLine({ price, title, color, lineWidth: 1, lineStyle: 2 }));
-  if (!keepView) showRecent(d.candles.length);
+  if (!keepView) { showRecent(d.candles.length); $('center').scrollTo({ top: 0 }); }
   const KN = { ut: 'UT Bot', vwap: 'VWAP', ssl: 'SSL', bs: 'Buy Sell Signal', bv: 'Buy Sell Volume', pv: 'Pivot LuxAlgo' };
   const oc = (o) => o ? `<td class="num">${o.n ? pct(o.coinTp) : '–'} <span class="mute">(${o.n})</span></td>` : '<td></td>';
   $('odds').innerHTML = d.odds ? `<table><tr><th>הצטלבות</th><th>לונג (מקרים)</th><th>שורט (מקרים)</th></tr>${Object.keys(KN).map((k) => `<tr><td>${KN[k]}</td>${oc(d.odds[k + ':1'])}${oc(d.odds[k + ':-1'])}</tr>`).join('')}</table>` : 'מוצג רק בנרות שהבוט לומד מהם.';
