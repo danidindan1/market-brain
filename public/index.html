@@ -23,7 +23,7 @@
   html { touch-action: manipulation; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
   body { overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   input, textarea { -webkit-user-select: text; user-select: text; }
-  #center, #sidePane, #coins, #myTrades { overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  #center, #sidePane, #coins, #tradesPane { overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   #layers { overscroll-behavior: contain; }
   body { background: radial-gradient(1200px 500px at 85% -10%, #14213d55, transparent), var(--bg); color: var(--text); font: 14px/1.45 'Rubik', -apple-system, "Segoe UI", Arial, sans-serif; display: flex; flex-direction: column; }
   .num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
@@ -42,7 +42,9 @@
   #scanInfo { background: none; padding: 0; }
   #soundBtn { border-radius: 99px; }
 
-  main { flex: 1; min-height: 0; display: grid; grid-template-columns: 290px minmax(0, 1fr) 380px; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: 290px minmax(0, 1fr) 380px; grid-template-rows: auto minmax(0, 1fr); }
+  #coinsPane, #center { grid-row: 1 / 3; } #tradesPane { grid-column: 3; grid-row: 1; max-height: 50vh; overflow-y: auto; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); } #sidePane { grid-column: 3; grid-row: 2; }
+  #tradesPane:not(.has) { display: none; }
   aside { background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
   #coinsPane { border-left: 1px solid var(--line); } #sidePane { border-right: 1px solid var(--line); overflow-y: auto; display: block; padding: 12px; }
   .tools { padding: 10px; display: flex; gap: 6px; }
@@ -126,7 +128,7 @@
   @keyframes toastIn { from { opacity: 0; transform: translateY(14px); } }
   #tabs { display: none; }
   /* my trades: pinned under the header on every screen */
-  #myTrades { flex: none; max-height: 46dvh; overflow-y: auto; padding: 0 10px; } #myTrades:empty { display: none; }
+  #tradesPane { background: var(--panel); padding: 4px 10px 10px; } #tradesPane h3 { margin: 8px 2px 2px; font-size: 14px; } #tradesPane .empty { padding: 16px 4px; line-height: 1.6; }
   .trade { position: relative; margin: 8px 0; padding: 10px 12px; border-radius: var(--r); background: linear-gradient(180deg, #17223a, var(--panel)); border: 1px solid #2c3a5c; cursor: pointer; }
   .trade.l1 { border-color: var(--amber); } .trade.l2 { border-color: var(--red); box-shadow: 0 0 0 1px var(--red), 0 0 24px #ff5d6c33; } .trade.l2.win { border-color: var(--green); box-shadow: 0 0 0 1px var(--green), 0 0 24px #2dd4a033; }
   .trade .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .trade .sym { font-size: 17px; font-weight: 700; } .trade .roi { font-size: 22px; font-weight: 700; }
@@ -163,7 +165,8 @@
     main { display: block; overflow: hidden; }
     main > * { display: none !important; height: 100%; overflow-y: auto; border: 0 !important; }
     body[data-tab="chart"] #center, body[data-tab="coins"] #coinsPane { display: flex !important; }
-    body[data-tab="sig"] #sidePane { display: block !important; }
+    body[data-tab="sig"] #sidePane, body[data-tab="trades"] #tradesPane { display: block !important; }
+    #tradesPane { max-height: none; }
     aside { background: none; }
     #chart { height: 44dvh; min-height: 270px; flex: none; }
     header { gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; flex-wrap: wrap; } .spacer { display: none; }
@@ -173,6 +176,7 @@
     #tabs button { flex: 1; border: 0; border-radius: 12px; background: none; color: var(--mute); padding: 7px 4px 6px; font-size: 11.5px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
     #tabs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     #tabs button.on { color: var(--text); background: var(--panel2); } #tabs button.on svg { stroke: var(--green); }
+    #tabs b.hot { background: var(--red); color: #fff; animation: blink 1s infinite; } #tabs b.win { background: var(--green); }
     #tabs b { color: var(--bg); background: var(--amber); border-radius: 99px; padding: 0 6px; font-weight: 700; font-size: 10.5px; } #tabs b:empty { display: none; }
     #toasts { left: 8px; right: 8px; bottom: calc(70px + env(safe-area-inset-bottom)); } .toast { min-width: 0; }
   }
@@ -191,7 +195,6 @@
   <span class="spacer"></span>
   <button id="soundBtn">🔕<span class="lbl"> הפעל צליל והתראות</span></button>
 </header>
-<div id="myTrades"></div>
 <dialog id="dlg"><form method="dialog" id="dForm">
   <h3>נכנסתי לעסקה · <span id="dSym" class="num"></span></h3>
   <div class="sideSel"><button type="button" data-side="1">לונג (קנייה)</button><button type="button" data-side="-1">שורט (מכירה)</button></div>
@@ -244,6 +247,7 @@
     </div></details>
   </div>
 
+  <aside id="tradesPane"><h3>העסקאות שלי</h3><div id="myTrades"></div><div class="empty" id="trEmpty">אין עסקאות במעקב.<br>לחץ "נכנסתי לעסקה" על כרטיס איתות, או על הכפתור ליד שם המטבע במסך הגרף.</div></aside>
   <aside id="sidePane">
     <div id="stats"></div>
     <div id="acc"></div>
@@ -262,6 +266,7 @@
 <nav id="tabs">
   <button data-tab="chart" class="on"><svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 3 6-8"/><path d="M3 21h18"/></svg>גרף</button>
   <button data-tab="sig"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><div>איתותים <b class="num" id="tabCnt"></b></div></button>
+  <button data-tab="trades"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><div>עסקאות <b class="num" id="trCnt"></b></div></button>
   <button data-tab="coins"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/></svg>מטבעות</button>
 </nav>
 <div id="toasts"></div>
@@ -642,6 +647,9 @@ function advise(t, d) {
 
 function renderTrades() {
   const LV = ['להחזיק', 'לשקול יציאה', 'לצאת עכשיו'];
+  const lv = trades.map((t) => (track[t.sym] ? advise(t, track[t.sym]) : null)), top = Math.max(0, ...lv.map((a) => a?.level || 0));
+  $('tradesPane').classList.toggle('has', trades.length > 0); $('trEmpty').style.display = trades.length ? 'none' : '';
+  $('trCnt').textContent = trades.length || ''; $('trCnt').className = 'num' + (top === 2 ? (lv.some((a) => a?.level === 2 && !a.win) ? ' hot' : ' win') : '');
   $('myTrades').innerHTML = trades.map((t) => {
     const d = track[t.sym], a = d ? advise(t, d) : null, tp = tpOf(t), sl = t.sl || liqOf(t);
     const lo = Math.min(sl, tp), span = Math.abs(tp - sl) || 1, pos = (p) => Math.max(0, Math.min(100, (p - lo) / span * 100));
@@ -715,7 +723,7 @@ $('dOk').onclick = () => {
   const t = { id: Date.now(), sym: dlgT.sym, side: dlgT.side, entry: num($('dEntry').value), lev: num($('dLev').value), pct: num($('dPct').value), sl: num($('dSl').value) || 0, t0: Date.now(), lvl: 0 };
   trades = trades.filter((x) => x.sym !== t.sym).concat(t); saveTrades();
   try { localStorage.setItem('tradeLast', JSON.stringify({ lev: t.lev, pct: t.pct })); } catch {}
-  $('dlg').close(); renderTrades(); render(); select(t.sym, '5'); setTab('chart');
+  $('dlg').close(); renderTrades(); render(); select(t.sym, '5'); setTab(matchMedia('(max-width: 1000px)').matches ? 'trades' : 'chart');
   fetch('/api/track?symbol=' + t.sym).then((r) => r.json()).then((d) => { if (!d.error) { track[t.sym] = d; renderTrades(); } }).catch(() => {});
 };
 $('myTrades').onclick = (e) => {
