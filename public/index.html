@@ -65,7 +65,7 @@
   /* pulse: one glance summary of the selected coin */
   #pulseCard { margin: 4px 12px 8px; padding: 12px; border-radius: var(--r); background: linear-gradient(180deg, var(--panel2), var(--panel)); border: 1px solid var(--line); }
   #pulse .ph { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; } #pulse .ph b { font-size: 16px; } #pulse .ph span { font-size: 12px; color: var(--mute); }
-  .segs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 10px; }
+  .segs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-bottom: 10px; }
   .seg { border-radius: 9px; padding: 5px 2px; text-align: center; font-size: 10px; letter-spacing: -.01em; color: var(--mute); background: var(--panel3); border-bottom: 3px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .seg i { display: block; font-style: normal; font-weight: 600; font-size: 12.5px; } .seg.g { border-color: var(--green); } .seg.g i { color: var(--green); } .seg.r { border-color: var(--red); } .seg.r i { color: var(--red); }
   #power { display: flex; align-items: center; gap: 8px; font-size: 13px; flex-wrap: wrap; }
@@ -128,6 +128,9 @@
   @keyframes toastIn { from { opacity: 0; transform: translateY(14px); } }
   #tabs { display: none; }
   /* my trades: pinned under the header on every screen */
+  .res { text-align: center; padding: 6px 0 2px; } .res b { display: block; font-size: 30px; line-height: 1.15; } .res span { font-size: 13px; }
+  #closed .card { cursor: default; } #closed .card:active { transform: none; } #closedSum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 8px; }
+  #tradesPane h4 { margin: 14px 2px 4px; font-size: 13px; color: var(--mute); font-weight: 600; display: flex; justify-content: space-between; } #tradesPane h4 button { font-size: 11.5px; padding: 2px 9px; }
   #tradesPane { background: var(--panel); padding: 4px 10px 10px; } #tradesPane h3 { margin: 8px 2px 2px; font-size: 14px; } #tradesPane .empty { padding: 16px 4px; line-height: 1.6; }
   .trade { position: relative; margin: 8px 0; padding: 10px 12px; border-radius: var(--r); background: linear-gradient(180deg, #17223a, var(--panel)); border: 1px solid #2c3a5c; cursor: pointer; }
   .trade.l1 { border-color: var(--amber); } .trade.l2 { border-color: var(--red); box-shadow: 0 0 0 1px var(--red), 0 0 24px #ff5d6c33; } .trade.l2.win { border-color: var(--green); box-shadow: 0 0 0 1px var(--green), 0 0 24px #2dd4a033; }
@@ -146,7 +149,7 @@
   dialog { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 18px; padding: 16px; width: min(400px, calc(100vw - 24px)); } dialog::backdrop { background: #000a; backdrop-filter: blur(3px); }
   dialog h3 { margin: 0 0 12px; font-size: 17px; } dialog label { display: block; font-size: 12.5px; color: var(--mute); margin: 10px 0 4px; } dialog input { width: 100%; font-size: 16px; direction: ltr; text-align: left; }
   .sideSel { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .sideSel button { padding: 9px; font-weight: 600; } .sideSel button.on[data-side="1"] { background: #2dd4a026; border-color: var(--green); color: var(--green); } .sideSel button.on[data-side="-1"] { background: #ff5d6c22; border-color: var(--red); color: var(--red); }
-  .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #dCalc { margin-top: 12px; padding: 10px; border-radius: 12px; background: var(--panel); font-size: 12.5px; line-height: 1.7; } #dCalc b { font-weight: 600; }
+  .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #dCalc, #xCalc { margin-top: 12px; padding: 10px; border-radius: 12px; background: var(--panel); font-size: 12.5px; line-height: 1.7; } #dCalc b { font-weight: 600; }
   .dbtns { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-top: 14px; } .dbtns .ok { background: var(--green); color: #04130d; border: 0; font-weight: 700; padding: 10px; }
 
   #splash { position: fixed; inset: 0; z-index: 99; background: #000; display: flex; align-items: flex-end; justify-content: center; transition: opacity .5s; }
@@ -200,9 +203,19 @@
   <div class="sideSel"><button type="button" data-side="1">לונג (קנייה)</button><button type="button" data-side="-1">שורט (מכירה)</button></div>
   <label>מחיר הכניסה שלי</label><input id="dEntry" inputmode="decimal" autocomplete="off">
   <div class="g2"><div><label>מינוף (×)</label><input id="dLev" inputmode="decimal" autocomplete="off"></div><div><label>כמה אחוזי רווח אני רוצה</label><input id="dPct" inputmode="decimal" autocomplete="off"></div></div>
+  <label>כמה כסף שמתי בעסקה ($) – לא חובה</label><input id="dAmt" inputmode="decimal" autocomplete="off" placeholder="למשל 100">
   <label>סטופ (SL) – אפשר לשנות</label><input id="dSl" inputmode="decimal" autocomplete="off">
   <div id="dCalc"></div>
   <div class="dbtns"><button type="button" class="ok" id="dOk">התחל מעקב</button><button type="button" id="dCancel">ביטול</button></div>
+</form></dialog>
+<dialog id="xdlg"><form method="dialog" id="xForm">
+  <h3>יצאתי מהעסקה · <span id="xSym" class="num"></span></h3>
+  <div id="xHead" class="tinfo"></div>
+  <label>מחיר היציאה שלי</label><input id="xExit" inputmode="decimal" autocomplete="off">
+  <label>כמה כסף שמתי בעסקה ($)</label><input id="xAmt" inputmode="decimal" autocomplete="off" placeholder="למשל 100">
+  <div id="xCalc"></div>
+  <div class="dbtns"><button type="button" class="ok" id="xOk">רשום יציאה</button><button type="button" id="xCancel">ביטול</button></div>
+  <button type="button" class="x" id="xDrop">הסר בלי לרשום (נכנס בטעות)</button>
 </form></dialog>
 <main>
   <aside id="coinsPane">
@@ -244,10 +257,11 @@
       <span><i style="background:#38bdf8"></i><i style="background:#c084fc"></i>Buy Sell Signal (קווים, B = קנייה, S = מכירה)</span>
       <span><i style="background:#22c55e99"></i><i style="background:#ef444499"></i>Buy Sell Volume – עמודות: קונים מול מוכרים</span>
       <span><i style="background:#22c55e88"></i><i style="background:#ef444488"></i>ביטחון המודל ללונג / שורט (בתחתית הגרף)</span>
+      <span>Pivots LuxAlgo: PH/PL = שיא/שפל, 👻 = היפוך שהוחמץ, קו מקווקו = זיג-זג, קווים אופקיים = רמות תמיכה/התנגדות, 👻? = הערכה שזזה עד שהיפוך מאושר</span>
     </div></details>
   </div>
 
-  <aside id="tradesPane"><h3>העסקאות שלי</h3><div id="myTrades"></div><div class="empty" id="trEmpty">אין עסקאות במעקב.<br>לחץ "נכנסתי לעסקה" על כרטיס איתות, או על הכפתור ליד שם המטבע במסך הגרף.</div></aside>
+  <aside id="tradesPane"><h3>העסקאות שלי</h3><div id="myTrades"></div><div id="closedBox"><h4>עסקאות שסגרתי <button type="button" id="clrClosed">נקה</button></h4><div id="closedSum"></div><div id="closed"></div></div><div class="empty" id="trEmpty">אין עסקאות במעקב.<br>לחץ "נכנסתי לעסקה" על כרטיס איתות, או על הכפתור ליד שם המטבע במסך הגרף.</div></aside>
   <aside id="sidePane">
     <div id="stats"></div>
     <div id="acc"></div>
@@ -309,14 +323,33 @@ const bvS = chart.addHistogramSeries({ priceScaleId: 'bv', priceLineVisible: fal
 chart.priceScale('bv').applyOptions({ scaleMargins: { top: 0.68, bottom: 0.18 }, visible: false });
 
 // Chart layers the user can switch on and off (the choice is remembered on this device).
-const LAYERS = [['ut', 'UT Bot', 'linear-gradient(90deg,#22c55e 50%,#ef4444 50%)'], ['vwap', 'VWAP', '#f59e0b'], ['bs', 'Buy Sell Signal', 'linear-gradient(90deg,#38bdf8 50%,#c084fc 50%)'], ['bv', 'Buy Sell Volume', 'linear-gradient(90deg,#22c55e99 50%,#ef444499 50%)'], ['prob', 'ביטחון המודל', 'linear-gradient(90deg,#22c55e88 50%,#ef444488 50%)']];
-let layers = { ut: 1, vwap: 1, bs: 1, bv: 1, prob: 0 };
+const LAYERS = [['ut', 'UT Bot', 'linear-gradient(90deg,#22c55e 50%,#ef4444 50%)'], ['vwap', 'VWAP', '#f59e0b'], ['bs', 'Buy Sell Signal', 'linear-gradient(90deg,#38bdf8 50%,#c084fc 50%)'], ['bv', 'Buy Sell Volume', 'linear-gradient(90deg,#22c55e99 50%,#ef444499 50%)'], ['pv', 'Pivots LuxAlgo', 'linear-gradient(90deg,#ef5350 50%,#26a69a 50%)'], ['prob', 'ביטחון המודל', 'linear-gradient(90deg,#22c55e88 50%,#ef444488 50%)']];
+let layers = { ut: 1, vwap: 1, bs: 1, bv: 1, pv: 1, prob: 0 };
 try { Object.assign(layers, JSON.parse(localStorage.getItem('layers') || '{}')); } catch {}
+// LuxAlgo pivot drawing: dotted zig-zag, missed-reversal levels as short horizontal lines
+const zzS = chart.addLineSeries({ color: '#cbd5e199', lineWidth: 1, lineStyle: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+let pvLines = [];
+function drawPivots() {
+  pvLines.forEach((x) => chart.removeSeries(x)); pvLines = [];
+  const P = chartData?.pivots, T = (t) => t / 1000 + TZ;
+  if (!P || !layers.pv) { zzS.setData([]); return; }
+  const pts = P.zz.map(([t, y]) => ({ time: T(t), value: y }));
+  if (P.est && pts.length && T(P.est[0]) > pts.at(-1).time) pts.push({ time: T(P.est[0]), value: P.est[1] });
+  zzS.setData(pts.filter((q, k) => !k || q.time > pts[k - 1].time));
+  const seg = (t1, t2, y, type, est) => {
+    if (T(t2) <= T(t1)) return;
+    const ls = chart.addLineSeries({ color: type > 0 ? '#ef535088' : '#26a69a88', lineWidth: 2, lineStyle: est ? 2 : 0, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    ls.setData([{ time: T(t1), value: y }, { time: T(t2), value: y }]); pvLines.push(ls);
+  };
+  for (const [t1, t2, y, type] of P.levels) seg(t1, t2, y, type, false);
+  if (P.est) seg(P.est[0], P.est[3], P.est[1], P.est[2], true);
+}
 function applyLayers() {
   const on = (k) => !!layers[k];
   utS.applyOptions({ visible: on('ut') }); vwapS.applyOptions({ visible: on('vwap') });
   bsFastS.applyOptions({ visible: on('bs') }); bsSlowS.applyOptions({ visible: on('bs') });
   bvS.applyOptions({ visible: on('bv') }); pLS.applyOptions({ visible: on('prob') }); pSS.applyOptions({ visible: on('prob') });
+  drawPivots();
   // the candles take over the space of every strip that is switched off
   chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.05, bottom: on('bv') && on('prob') ? 0.36 : on('bv') || on('prob') ? 0.22 : 0.05 } });
   chart.priceScale('bv').applyOptions({ scaleMargins: on('prob') ? { top: 0.68, bottom: 0.18 } : { top: 0.82, bottom: 0 } });
@@ -330,6 +363,11 @@ function drawMarks() {
   const snap = (t) => T(first + Math.floor((t - first) / ivMs) * ivMs);
   const marks = [];
   if (layers.ut) for (const [t, dir] of d.flips) marks.push({ time: T(t), position: dir > 0 ? 'belowBar' : 'aboveBar', color: dir > 0 ? '#22c55e88' : '#ef444488', shape: dir > 0 ? 'arrowUp' : 'arrowDown', size: 0.6 });
+  if (layers.pv && d.pivots) {
+    for (const [t, y, type] of d.pivots.regs) marks.push({ time: T(t), position: type > 0 ? 'aboveBar' : 'belowBar', color: type > 0 ? '#ef5350' : '#26a69a', shape: type > 0 ? 'arrowDown' : 'arrowUp', size: 1, text: type > 0 ? 'PH' : 'PL' });
+    for (const [t, y, type] of d.pivots.ghosts) marks.push({ time: T(t), position: type > 0 ? 'aboveBar' : 'belowBar', color: type > 0 ? '#ef5350' : '#26a69a', shape: 'circle', size: 0.6, text: '👻' });
+    if (d.pivots.est) marks.push({ time: T(d.pivots.est[0]), position: d.pivots.est[2] > 0 ? 'aboveBar' : 'belowBar', color: '#94a3b8', shape: 'circle', size: 0.6, text: '👻?' });
+  }
   if (layers.bs) for (const [t, dir] of d.bsFlips) marks.push({ time: T(t), position: dir > 0 ? 'belowBar' : 'aboveBar', color: dir > 0 ? '#38bdf8' : '#c084fc', shape: 'circle', size: 0.5, text: dir > 0 ? 'B' : 'S' });
   for (const s of d.signals) {
     if (s.t >= first) marks.push({ time: snap(s.t), position: s.side > 0 ? 'belowBar' : 'aboveBar', color: s.side > 0 ? '#22c55e' : '#ef4444', shape: s.side > 0 ? 'arrowUp' : 'arrowDown', size: 2, text: s.side > 0 ? 'כניסה לונג' : 'כניסה שורט' });
@@ -382,14 +420,14 @@ async function loadChart(keepView) {
   const pr = (arr) => d.candles.map((k, i) => arr[i] == null ? null : { time: T(k[0]), value: arr[i] * 100 }).filter(Boolean);
   pLS.setData(pr(d.pL)); pSS.setData(pr(d.pS));
 
-  drawMarks();
+  drawMarks(); drawPivots();
 
   priceLines.forEach((l) => candles.removePriceLine(l)); priceLines = [];
   const o = d.signals.find((s) => !s.exitT);
   if (o) for (const [price, title, color] of [[o.entry, 'כניסה', '#60a5fa'], [o.sl, 'סטופ', '#ef4444'], [o.tp, 'יעד', '#22c55e']])
     priceLines.push(candles.createPriceLine({ price, title, color, lineWidth: 1, lineStyle: 2 }));
   if (!keepView) chart.timeScale().setVisibleLogicalRange({ from: d.candles.length - 160, to: d.candles.length + 6 });
-  const KN = { ut: 'UT Bot', vwap: 'VWAP', ssl: 'SSL', bs: 'Buy Sell Signal', bv: 'Buy Sell Volume' };
+  const KN = { ut: 'UT Bot', vwap: 'VWAP', ssl: 'SSL', bs: 'Buy Sell Signal', bv: 'Buy Sell Volume', pv: 'Pivot LuxAlgo' };
   const oc = (o) => o ? `<td class="num">${o.n ? pct(o.coinTp) : '–'} <span class="mute">(${o.n})</span></td>` : '<td></td>';
   $('odds').innerHTML = d.odds ? `<table><tr><th>הצטלבות</th><th>לונג (מקרים)</th><th>שורט (מקרים)</th></tr>${Object.keys(KN).map((k) => `<tr><td>${KN[k]}</td>${oc(d.odds[k + ':1'])}${oc(d.odds[k + ':-1'])}</tr>`).join('')}</table>` : 'מוצג רק בנרות שהבוט לומד מהם.';
   connectLive();
@@ -446,7 +484,7 @@ function render() {
     return `<div class="coin ${c.s === sym ? 'sel' : ''} ${pinned.has(c.s) ? 'pin' : ''}" data-s="${c.s}">
       <span>${pinned.has(c.s) ? '<i class="beat"></i>' : ''}<b class="num">${c.s.replace('USDT', '')}</b> ${trig ? `<span class="${trig > 0 ? 'up' : 'down'}">●</span>` : ''}</span>
       <span class="num">${fmtP(c.price)}</span>
-      <small><span class="dots" title="UT Bot · VWAP · SSL · Buy Sell Signal · Buy Sell Volume">${dot(c.ut)}${dot(c.vw)}${dot(c.ssl)}${dot(c.bs)}${dot(c.bv)}</span> <span class="num ${c.chg >= 0 ? 'up' : 'down'}">${c.chg == null ? '' : sgn(c.chg, 1) + '%'}</span></small>
+      <small><span class="dots" title="UT Bot · VWAP · SSL · Buy Sell Signal · Buy Sell Volume · Pivot LuxAlgo">${dot(c.ut)}${dot(c.vw)}${dot(c.ssl)}${dot(c.bs)}${dot(c.bv)}${dot(c.pv)}</span> <span class="num ${c.chg >= 0 ? 'up' : 'down'}">${c.chg == null ? '' : sgn(c.chg, 1) + '%'}</span></small>
       <span class="conf num ${b ? (b[0] > 0 ? 'up' : 'down') : 'mute'}">${b ? (b[0] > 0 ? 'L ' : 'S ') + pct(b[1]) : '–'}</span>
     </div>`;
   }).join('') || '<div class="empty" style="padding:12px">אין מטבעות</div>';
@@ -454,11 +492,11 @@ function render() {
   // selected coin: one-glance pulse + meters
   const c = state.coins.find((x) => x.s === sym);
   if (c && c.pL != null) {
-    const IND = [['UT Bot', c.ut, 'קנייה', 'מכירה'], ['VWAP', c.vw, 'מעל', 'מתחת'], ['SSL', c.ssl, 'ירוק', 'אדום'], ['BS Signal', c.bs, 'קנייה', 'מכירה'], ['BS Volume', c.bv, 'קונים', 'מוכרים']];
-    const buy = IND.filter((x) => x[1] > 0).length, sell = IND.length - buy;
-    const [cls, txt] = buy >= 4 ? ['up', 'רוב האינדיקטורים בקנייה'] : sell >= 4 ? ['down', 'רוב האינדיקטורים במכירה'] : ['amb', 'האינדיקטורים חלוקים'];
+    const IND = [['UT Bot', c.ut, 'קנייה', 'מכירה'], ['VWAP', c.vw, 'מעל', 'מתחת'], ['SSL', c.ssl, 'ירוק', 'אדום'], ['BS Signal', c.bs, 'קנייה', 'מכירה'], ['BS Volume', c.bv, 'קונים', 'מוכרים'], ['Pivot', c.pv, 'מעל רמה', 'מתחת']];
+    const buy = IND.filter((x) => x[1] > 0).length, sell = IND.filter((x) => x[1] < 0).length;
+    const [cls, txt] = buy >= 5 ? ['up', 'רוב האינדיקטורים בקנייה'] : sell >= 5 ? ['down', 'רוב האינדיקטורים במכירה'] : ['amb', 'האינדיקטורים חלוקים'];
     $('pulse').innerHTML = `<div class="ph"><b class="${cls}">${txt}</b><span><span class="num">${buy}</span> קנייה · <span class="num">${sell}</span> מכירה${c.lv ? ' · חי' : ''}</span></div>
-      <div class="segs">${IND.map(([n, v, a, b]) => `<span class="seg ${v > 0 ? 'g' : 'r'}" title="${n}">${n}<i>${v > 0 ? a : b}</i></span>`).join('')}</div>`;
+      <div class="segs">${IND.map(([n, v, a, b]) => `<span class="seg ${v > 0 ? 'g' : v < 0 ? 'r' : ''}" title="${n}">${n}<i>${v > 0 ? a : v < 0 ? b : '–'}</i></span>`).join('')}</div>`;
     const meter = (name, val, w, k, marks) => `<div class="meter"><small>${name}<b class="num ${k === 'g' ? 'up' : k === 'r' ? 'down' : ''}">${val}</b></small><div class="mbar"><i class="${k}" style="width:${Math.max(0, Math.min(100, w))}%"></i>${marks.map((m) => `<u style="left:${m}%"></u>`).join('')}</div></div>`;
     const trig = [...(c.tL || []), ...(c.tS || [])], mp = state.cfg.minProb * 100;
     $('read').innerHTML = meter('ביטחון ללונג', pct(c.pL), c.pL * 100, 'g', [mp]) + meter('ביטחון לשורט', pct(c.pS), c.pS * 100, 'r', [mp]) + meter('RSI', c.rsi.toFixed(0), c.rsi, '', [30, 70])
@@ -509,8 +547,8 @@ function render() {
   if ($('acc').dataset.h !== accHtml) { $('acc').dataset.h = accHtml; $('acc').innerHTML = accHtml; }
 
   // market-wide odds per indicator
-  const KN = { ut: 'UT Bot', vwap: 'VWAP', ssl: 'SSL', bs: 'Buy Sell Signal', bv: 'Buy Sell Volume', multi: 'שניים ומעלה יחד' }, tg = state.trig || {};
-  $('trig').innerHTML = `<table><tr><th>הצטלבות</th><th>כיוון</th><th>פגע ב-TP</th><th>ממוצע</th><th>מקרים</th></tr>${['ut', 'vwap', 'ssl', 'bs', 'bv', 'multi'].flatMap((k) => [1, -1].map((sd) => { const v = tg[k + ':' + sd]; return v ? `<tr><td>${KN[k]}</td><td class="${sd > 0 ? 'up' : 'down'}">${sd > 0 ? 'לונג' : 'שורט'}</td><td class="num ${v.tp >= be ? 'up' : 'down'}">${(v.tp * 100).toFixed(1)}%</td><td class="num ${v.r > 0 ? 'up' : 'down'}">${sgn(v.r, 2)}R</td><td class="num">${v.n.toLocaleString('en')}</td></tr>` : ''; })).join('')}</table>
+  const KN = { ut: 'UT Bot', vwap: 'VWAP', ssl: 'SSL', bs: 'Buy Sell Signal', bv: 'Buy Sell Volume', pv: 'Pivot LuxAlgo', multi: 'שניים ומעלה יחד' }, tg = state.trig || {};
+  $('trig').innerHTML = `<table><tr><th>הצטלבות</th><th>כיוון</th><th>פגע ב-TP</th><th>ממוצע</th><th>מקרים</th></tr>${['ut', 'vwap', 'ssl', 'bs', 'bv', 'pv', 'multi'].flatMap((k) => [1, -1].map((sd) => { const v = tg[k + ':' + sd]; return v ? `<tr><td>${KN[k]}</td><td class="${sd > 0 ? 'up' : 'down'}">${sd > 0 ? 'לונג' : 'שורט'}</td><td class="num ${v.tp >= be ? 'up' : 'down'}">${(v.tp * 100).toFixed(1)}%</td><td class="num ${v.r > 0 ? 'up' : 'down'}">${sgn(v.r, 2)}R</td><td class="num">${v.n.toLocaleString('en')}</td></tr>` : ''; })).join('')}</table>
     <div class="note" style="margin-top:6px">מה קרה בפועל אחרי כל הצטלבות בכל המטבעות בהיסטוריה שנטענה (כחודשיים), בכניסה בסגירת הנר.</div>`;
 
   // open signals
@@ -648,7 +686,8 @@ function advise(t, d) {
 function renderTrades() {
   const LV = ['להחזיק', 'לשקול יציאה', 'לצאת עכשיו'];
   const lv = trades.map((t) => (track[t.sym] ? advise(t, track[t.sym]) : null)), top = Math.max(0, ...lv.map((a) => a?.level || 0));
-  $('tradesPane').classList.toggle('has', trades.length > 0); $('trEmpty').style.display = trades.length ? 'none' : '';
+  $('tradesPane').classList.toggle('has', trades.length > 0 || closed.length > 0); $('trEmpty').style.display = trades.length ? 'none' : '';
+  renderClosed();
   $('trCnt').textContent = trades.length || ''; $('trCnt').className = 'num' + (top === 2 ? (lv.some((a) => a?.level === 2 && !a.win) ? ' hot' : ' win') : '');
   $('myTrades').innerHTML = trades.map((t) => {
     const d = track[t.sym], a = d ? advise(t, d) : null, tp = tpOf(t), sl = t.sl || liqOf(t);
@@ -661,7 +700,7 @@ function renderTrades() {
       <div class="tends"><span>${t.side > 0 ? 'SL ' + fmtP(sl) : 'TP ' + fmtP(tp)}</span><span>${t.side > 0 ? 'TP ' + fmtP(tp) : 'SL ' + fmtP(sl)}</span></div>
       <div class="tinfo">כניסה <b class="num">${fmtP(t.entry)}</b> · עכשיו <b class="num">${a ? fmtP(a.price) : '–'}</b> · תזוזה <b class="num">${a ? sgn(a.move, 2) + '%' : '–'}</b> · זמן בעסקה <b class="num">${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}</b></div>
       <div class="adv"><span class="badge a${a ? a.level : 0}">${a ? LV[a.level] : 'טוען…'}</span><span>${a ? a.why : ''}</span></div>
-      <button class="x" data-x="${t.id}">סגרתי את העסקה – הסר מעקב</button></div>`;
+      <button class="x" data-x="${t.id}">יצאתי מהעסקה – רשום רווח / הפסד</button></div>`;
   }).join('');
 }
 
@@ -701,7 +740,7 @@ async function openDlg(s, side, entry) {
   const price = state?.coins.find((c) => c.s === s)?.price;
   dlgT = { sym: s, side: side || 1 };
   let last = {}; try { last = JSON.parse(localStorage.getItem('tradeLast') || '{}'); } catch {}
-  $('dSym').textContent = s.replace('USDT', ''); $('dEntry').value = price || entry || ''; $('dLev').value = last.lev || 10; $('dPct').value = last.pct || 10; $('dSl').value = '';
+  $('dSym').textContent = s.replace('USDT', ''); $('dEntry').value = price || entry || ''; $('dLev').value = last.lev || 10; $('dPct').value = last.pct || 10; $('dSl').value = ''; $('dAmt').value = last.amt || '';
   const paint = () => document.querySelectorAll('.sideSel button').forEach((b) => b.classList.toggle('on', +b.dataset.side === dlgT.side));
   paint(); calcDlg(); $('dlg').showModal();
   try {   // suggested stop for a short trade: 1.5 x the average 5-minute candle range (ATR)
@@ -720,15 +759,15 @@ $('dSl').oninput = () => { $('dSl').dataset.touched = '1'; calcDlg(); };
 $('dCancel').onclick = () => $('dlg').close();
 $('dlg').addEventListener('close', () => { dlgT = null; delete $('dSl').dataset.touched; });
 $('dOk').onclick = () => {
-  const t = { id: Date.now(), sym: dlgT.sym, side: dlgT.side, entry: num($('dEntry').value), lev: num($('dLev').value), pct: num($('dPct').value), sl: num($('dSl').value) || 0, t0: Date.now(), lvl: 0 };
+  const t = { id: Date.now(), sym: dlgT.sym, side: dlgT.side, entry: num($('dEntry').value), lev: num($('dLev').value), pct: num($('dPct').value), sl: num($('dSl').value) || 0, amt: num($('dAmt').value) || 0, t0: Date.now(), lvl: 0 };
   trades = trades.filter((x) => x.sym !== t.sym).concat(t); saveTrades();
-  try { localStorage.setItem('tradeLast', JSON.stringify({ lev: t.lev, pct: t.pct })); } catch {}
+  try { localStorage.setItem('tradeLast', JSON.stringify({ lev: t.lev, pct: t.pct, amt: t.amt || last0().amt || 0 })); } catch {}
   $('dlg').close(); renderTrades(); render(); select(t.sym, '5'); setTab(matchMedia('(max-width: 1000px)').matches ? 'trades' : 'chart');
   fetch('/api/track?symbol=' + t.sym).then((r) => r.json()).then((d) => { if (!d.error) { track[t.sym] = d; renderTrades(); } }).catch(() => {});
 };
 $('myTrades').onclick = (e) => {
   const x = e.target.closest('[data-x]');
-  if (x) { trades = trades.filter((t) => String(t.id) !== x.dataset.x); saveTrades(); renderTrades(); render(); return; }
+  if (x) { openExit(trades.find((t) => String(t.id) === x.dataset.x)); return; }
   const el = e.target.closest('[data-s]'); if (el) { select(el.dataset.s, '5'); setTab('chart'); }
 };
 document.addEventListener('click', (e) => {
@@ -737,6 +776,59 @@ document.addEventListener('click', (e) => {
   const [s, side, entry] = b.dataset.enter.split('|'); openDlg(s, +side, +entry);
 }, true);
 $('enterBtn').onclick = () => { const c = state?.coins.find((x) => x.s === sym), b = c && best(c); openDlg(sym, b ? b[0] : 1, c?.price); };
+// ---------- exit report: the user says "I'm out", the app works out the result and keeps a log ----------
+// Result after fees: taker fee on entry and exit (0.11% of the position), so on the money it is (move% - 0.11%) x leverage.
+let closed = [], xT = null;
+try { closed = JSON.parse(localStorage.getItem('closedTrades') || '[]'); } catch {}
+const last0 = () => { try { return JSON.parse(localStorage.getItem('tradeLast') || '{}'); } catch { return {}; } };
+const money = (v) => (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en', { maximumFractionDigits: 2 });
+const resultOf = (t, exit, amt) => { const move = t.side * (exit - t.entry) / t.entry * 100, roi = (move - 0.11) * t.lev; return { move, roi, pnl: amt > 0 ? amt * roi / 100 : null }; };
+function calcExit() {
+  if (!xT) return;
+  const exit = num($('xExit').value), amt = num($('xAmt').value);
+  $('xOk').disabled = !(exit > 0);
+  if (!(exit > 0)) { $('xCalc').innerHTML = '<span class="mute">מלא את מחיר היציאה.</span>'; return; }
+  const r = resultOf(xT, exit, amt), cls = r.roi >= 0 ? 'up' : 'down';
+  $('xCalc').innerHTML = `<div class="res"><b class="num ${cls}">${r.pnl != null ? money(r.pnl) : sgn(r.roi, 1) + '%'}</b><span class="${cls}">${r.roi >= 0 ? 'רווח' : 'הפסד'} של <span class="num">${sgn(r.roi, 1)}%</span> על הכסף</span></div>
+    <div>נכנסת ב-<b class="num">${fmtP(xT.entry)}</b>${amt > 0 ? ` עם <b class="num">${money(amt)}</b>` : ''} (מינוף <span class="num">×${xT.lev}</span>), יוצא ב-<b class="num">${fmtP(exit)}</b> = תזוזה של <span class="num">${sgn(r.move, 2)}%</span> לטובתך.</div>
+    ${amt > 0 ? `<div>יוצא לך בערך <b class="num ${cls}">${money(amt + r.pnl)}</b> בחזרה.</div>` : '<div class="mute">הוסף סכום כדי לראות כמה זה בדולרים.</div>'}
+    <div class="mute">כולל עמלות משוערות של 0.11% מגודל הפוזיציה. בלי מימון (funding).</div>`;
+}
+function openExit(t) {
+  if (!t) return;
+  xT = t;
+  $('xSym').textContent = `${t.sym.replace('USDT', '')} ${t.side > 0 ? 'לונג' : 'שורט'} ×${t.lev}`;
+  $('xHead').innerHTML = `כניסה <b class="num">${fmtP(t.entry)}</b> · מעקב מאז ${timeHe(t.t0)}`;
+  $('xExit').value = track[t.sym]?.price || state?.coins.find((c) => c.s === t.sym)?.price || '';
+  $('xAmt').value = t.amt || last0().amt || '';
+  calcExit(); $('xdlg').showModal();
+}
+for (const id of ['xExit', 'xAmt']) $(id).oninput = calcExit;
+$('xCancel').onclick = () => $('xdlg').close();
+$('xdlg').addEventListener('close', () => { xT = null; });
+$('xDrop').onclick = () => { trades = trades.filter((t) => t.id !== xT.id); saveTrades(); $('xdlg').close(); renderTrades(); render(); };
+$('xOk').onclick = () => {
+  const t = xT, exit = num($('xExit').value), amt = num($('xAmt').value) || 0, r = resultOf(t, exit, amt), name = t.sym.replace('USDT', '');
+  closed.unshift({ id: t.id, sym: t.sym, side: t.side, lev: t.lev, entry: t.entry, exit, amt, roi: r.roi, pnl: r.pnl, t0: t.t0, t1: Date.now() });
+  if (closed.length > 200) closed.length = 200;
+  try { localStorage.setItem('closedTrades', JSON.stringify(closed)); } catch {}
+  trades = trades.filter((x) => x.id !== t.id); saveTrades();
+  $('xdlg').close(); renderTrades(); render();
+  alertUser(`${r.roi >= 0 ? 'הרווחת' : 'הפסדת'}${r.pnl != null ? ' ' + money(Math.abs(r.pnl)) : ''} · ${name}`,
+    `נכנסת ב-${fmtP(t.entry)}${amt > 0 ? ` עם ${money(amt)}` : ''}, יצאת ב-${fmtP(exit)} · <b>${sgn(r.roi, 1)}%</b> על הכסף`, r.roi >= 0 ? 'long' : 'short', t.sym, r.roi >= 0 ? 'cash' : [520, 440]);
+};
+function renderClosed() {
+  $('closedBox').style.display = closed.length ? '' : 'none';
+  if (!closed.length) return;
+  const wins = closed.filter((x) => x.roi > 0).length, withAmt = closed.filter((x) => x.pnl != null), tot = withAmt.reduce((a, x) => a + x.pnl, 0);
+  $('closedSum').innerHTML = `<div class="stat"><b class="num">${closed.length}</b><small>עסקאות</small></div>
+    <div class="stat"><b class="num ${wins * 2 >= closed.length ? 'up' : 'down'}">${Math.round(100 * wins / closed.length)}%</b><small>ברווח (${wins})</small></div>
+    <div class="stat"><b class="num ${tot >= 0 ? 'up' : 'down'}">${withAmt.length ? money(tot) : '–'}</b><small>סה״כ בדולרים</small></div>`;
+  $('closed').innerHTML = closed.slice(0, 50).map((x) => `<div class="card ${x.side > 0 ? 'long' : 'short'}">
+      <div class="row"><span><span class="sym num">${x.sym.replace('USDT', '')}</span><span class="side ${x.side > 0 ? 'l' : 's'}">${x.side > 0 ? 'לונג' : 'שורט'} <span class="num">×${x.lev}</span></span></span><b class="num ${x.roi >= 0 ? 'up' : 'down'}" style="font-size:17px">${x.pnl != null ? money(x.pnl) : sgn(x.roi, 1) + '%'}</b></div>
+      <div class="why"><span><span class="num">${fmtP(x.entry)} → ${fmtP(x.exit)}</span> · <span class="num">${sgn(x.roi, 1)}%</span>${x.amt ? ` · מתוך <span class="num">${money(x.amt)}</span>` : ''}</span><span class="tm num">${tmHe(x.t1)}</span></div></div>`).join('');
+}
+$('clrClosed').onclick = () => { if (confirm('למחוק את כל היסטוריית העסקאות שסגרת? אי אפשר לבטל.')) { closed = []; try { localStorage.removeItem('closedTrades'); } catch {} renderTrades(); } };
 renderTrades(); pollTrades();
 // iOS ignores the no-zoom viewport hint in some cases: block pinch zoom directly (double-tap zoom is switched off by touch-action in the stylesheet)
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });

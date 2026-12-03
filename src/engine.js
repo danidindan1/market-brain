@@ -14,6 +14,7 @@ const CROSS_HE = {
   ssl: ['SSL התהפך לירוק', 'SSL התהפך לאדום'],
   bs: ['Buy Sell Signal נתן קנייה', 'Buy Sell Signal נתן מכירה'],
   bv: ['Buy Sell Volume: הקונים עקפו את המוכרים', 'Buy Sell Volume: המוכרים עקפו את הקונים'],
+  pv: ['פרץ מעל רמת Pivot (LuxAlgo)', 'שבר מתחת לרמת Pivot (LuxAlgo)'],
 };
 const SHRINK = 30; // a coin's own record counts fully only after ~30 crossovers; before that it leans on the market-wide rate
 const tick = () => new Promise((r) => setImmediate(r));
@@ -256,7 +257,7 @@ export class Engine extends EventEmitter {
       t: c[i].t, close: c[i].c, atr: ind.atr[i],
       pL: this.brain.predict(coin.sym, features(ind, c, i, 1, btc)),
       pS: this.brain.predict(coin.sym, features(ind, c, i, -1, btc)),
-      ut: ind.utDir[i], utAge: ind.utAge[i], vw: ind.vwapSide[i], ssl: ind.sslDir[i], bs: ind.bsDir[i], bv: ind.bvDir[i], rsi: ind.rsi[i],
+      ut: ind.utDir[i], utAge: ind.utAge[i], vw: ind.vwapSide[i], ssl: ind.sslDir[i], bs: ind.bsDir[i], bv: ind.bvDir[i], pv: ind.pvSide[i], rsi: ind.rsi[i],
       kL, kS, trigL: kL.map((k) => CROSS_HE[k][0]), trigS: kS.map((k) => CROSS_HE[k][1]), hi: c[i].h, lo: c[i].l,
     };
   }
@@ -455,7 +456,7 @@ export class Engine extends EventEmitter {
       const s = c.live || c.sum;   // indicator states follow the forming bar when a live preview exists
       coins.push({
         s: c.sym, price: c.price, chg: c.chg, to: c.turnover,
-        ...(s ? { pL: s.pL, pS: s.pS, ut: s.ut, vw: s.vw, ssl: s.ssl, bs: s.bs, bv: s.bv, rsi: s.rsi, tL: c.sum?.trigL, tS: c.sum?.trigS, lv: c.live ? 1 : 0 } : {}),
+        ...(s ? { pL: s.pL, pS: s.pS, ut: s.ut, vw: s.vw, ssl: s.ssl, bs: s.bs, bv: s.bv, pv: s.pv, rsi: s.rsi, tL: c.sum?.trigL, tS: c.sum?.trigS, lv: c.live ? 1 : 0 } : {}),
       });
     }
     const h = this.history, wins = h.filter((x) => x.r > 0).length;
@@ -512,7 +513,16 @@ export class Engine extends EventEmitter {
       } else { out.pL.push(null); out.pS.push(null); }
     }
     const coin = this.coins.get(sym);
-    out.odds = withProb ? Object.fromEntries(['ut', 'vwap', 'ssl', 'bs', 'bv'].flatMap((k) => [1, -1].map((sd) => [`${k}:${sd}`, this.odds(coin, `${k}:${sd}`)]))) : null;
+    out.odds = withProb ? Object.fromEntries(['ut', 'vwap', 'ssl', 'bs', 'bv', 'pv'].flatMap((k) => [1, -1].map((sd) => [`${k}:${sd}`, this.odds(coin, `${k}:${sd}`)]))) : null;
+    // LuxAlgo pivot drawing, limited to the visible window (x is a bar index in c)
+    const P = ind.pivots, T = (x) => c[x].t, vis = (x) => x >= from;
+    out.pivots = {
+      regs: P.regs.filter((r) => vis(r.x)).map((r) => [T(r.x), r.y, r.type]),
+      ghosts: P.ghosts.filter((g) => vis(g.x)).map((g) => [T(g.x), g.y, g.type]),
+      zz: P.zz.filter((z) => vis(z.x)).map((z) => [T(z.x), z.y, z.ghost ? 1 : 0]),
+      levels: P.levels.filter((l) => l.x2 >= from).map((l) => [T(Math.max(l.x1, from)), T(Math.min(l.x2, c.length - 1)), l.y, l.type]),
+      est: P.est && vis(P.est.x) ? [T(P.est.x), P.est.y, P.est.type, T(c.length - 1)] : null,
+    };
     out.signals = [...this.open, ...this.history].filter((s) => s.sym === sym);
     return out;
   }

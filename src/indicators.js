@@ -1,4 +1,4 @@
-// Indicators (UT Bot, VWAP, SSL Channel, Buy Sell Signal, Buy Sell Volume, RSI, EMA200, volume) + feature vector + outcome label.
+// Indicators (UT Bot, VWAP, SSL Channel, Buy Sell Signal, Buy Sell Volume, LuxAlgo pivot levels, RSI, EMA200, volume) + feature vector + outcome label.
 // Candles: [{t, o, h, l, c, v}] ascending by time.
 
 export const SL_ATR = 1.5;    // stop distance in ATRs
@@ -19,7 +19,8 @@ export function computeIndicators(c) {
   const utDir = new Int8Array(n), vwapSide = new Int8Array(n), sslDir = new Int8Array(n);
   const utAge = new Int32Array(n), vwapAge = new Int32Array(n), sslAge = new Int32Array(n);
   const bsDir = new Int8Array(n), bvDir = new Int8Array(n), bsAge = new Int32Array(n), bvAge = new Int32Array(n), bvDelta = F(), bsFast = F(), bsSlow = F();
-  if (!n) return { atr, utTrail, utDir, utAge, vwap, vwapSide, vwapAge, sslUp, sslDown, sslDir, sslAge, rsi, ema, volZ, bsDir, bsAge, bsFast, bsSlow, bvDir, bvAge, bvDelta };
+  const pvSide = new Int8Array(n), pvAge = new Int32Array(n), pvDist = F();
+  if (!n) return { atr, utTrail, utDir, utAge, vwap, vwapSide, vwapAge, sslUp, sslDown, sslDir, sslAge, rsi, ema, volZ, bsDir, bsAge, bsFast, bsSlow, bvDir, bvAge, bvDelta, pvSide, pvAge, pvDist, pivots: null };
 
   let cumPV = 0, cumV = 0, day = -1;
   let avgGain = 0, avgLoss = 0;
@@ -102,7 +103,72 @@ export function computeIndicators(c) {
       volZ[i] = (lv[i] - mean) / (sd + 0.05);
     }
   }
-  return { atr, utTrail, utDir, utAge, vwap, vwapSide, vwapAge, sslUp, sslDown, sslDir, sslAge, rsi, ema, volZ, bsDir, bsAge, bsFast, bsSlow, bvDir, bvAge, bvDelta };
+  // LuxAlgo missed-reversal level: which side of the active level the close is on, and since when
+  const pivots = pivotLevels(c);
+  for (let i = 0; i < n; i++) {
+    const y = pivots.lvl[i];
+    if (!(y > 0)) { pvAge[i] = 99; continue; }
+    pvSide[i] = c[i].c > y ? 1 : c[i].c < y ? -1 : (i ? pvSide[i - 1] || 1 : 1);
+    pvDist[i] = (c[i].c - y) / (atr[i] || 1e-12);
+    const prevY = i ? pivots.lvl[i - 1] : NaN;
+    // a fresh break counts only when price crosses the same level; a brand new level is not a "break"
+    pvAge[i] = i && prevY === y && pvSide[i - 1] && pvSide[i] !== pvSide[i - 1] ? 0 : i && pvSide[i - 1] ? pvAge[i - 1] + 1 : 99;
+  }
+  return { atr, utTrail, utDir, utAge, vwap, vwapSide, vwapAge, sslUp, sslDown, sslDir, sslAge, rsi, ema, volZ, bsDir, bsAge, bsFast, bsSlow, bvDir, bvAge, bvDelta, pvSide, pvAge, pvDist, pivots };
+}
+
+// ---------- Pivot Points High Low & Missed Reversal Levels ----------
+// JavaScript port of "Pivot Points High Low & Missed Reversal Levels [LuxAlgo]" (Pine v5, Pivot Length 50).
+// Original © LuxAlgo, licensed CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/):
+// attribution required, non-commercial use only, changes shared under the same licence.
+// https://www.tradingview.com/script/OxJJqZiN-Pivot-Points-High-Low-Missed-Reversal-Levels-LuxAlgo/
+// It walks the bars in order exactly like the Pine script does, so every value at bar i only uses bars up to i.
+// Returns the drawing (pivots, missed reversals, zig-zag, levels) and, per bar, the level that was active then.
+export const PIVOT_LEN = 50;
+export function pivotLevels(c, L = PIVOT_LEN) {
+  const n = c.length, lvl = new Float64Array(n).fill(NaN), lvlType = new Int8Array(n);
+  const regs = [], ghosts = [], zz = [], levels = [];
+  let max = 0, min = 0, maxX = 0, minX = 0, fMax = 0, fMaxX = 0, fMin = 0, fMinX = 0, os = 0, px = -1, py = 0;
+  let cur = null;   // the level drawn from the most recent missed reversal: { x1, x2, y, type }
+  const isPH = (p) => { const h = c[p].h; for (let j = p - L; j < p; j++) if (c[j].h >= h) return false; for (let j = p + 1; j <= p + L; j++) if (c[j].h > h) return false; return true; };
+  const isPL = (p) => { const l = c[p].l; for (let j = p - L; j < p; j++) if (c[j].l <= l) return false; for (let j = p + 1; j <= p + L; j++) if (c[j].l < l) return false; return true; };
+  const ghost = (x, y, type, i) => {   // a missed reversal: label, dashed zig-zag point, and a new level that ends the previous one
+    ghosts.push({ x, y, type }); zz.push({ x, y, ghost: true });
+    if (cur) cur.x2 = x;
+    cur = { x1: x, x2: i, y, type }; levels.push(cur);
+  };
+  for (let i = L; i < n; i++) {
+    const p = i - L, hp = c[p].h, lp = c[p].l;
+    const maxP = max, minP = min, fMaxP = fMax, fMinP = fMin, osP = os;
+    max = Math.max(hp, max); min = Math.min(lp, min); fMax = Math.max(hp, fMax); fMin = Math.min(lp, fMin);
+    if (max > maxP) { maxX = p; fMin = lp; }
+    if (min < minP) { minX = p; fMax = hp; }
+    if (fMin < fMinP) fMinX = p;
+    if (fMax > fMaxP) fMaxX = p;
+    if (cur) cur.x2 = i;
+    const ph = p >= L && isPH(p) ? hp : 0, pl = p >= L && isPL(p) ? lp : 0;
+    if (ph) {
+      if (osP === 1) ghost(minX, min, -1, i);
+      else if (ph < max) { ghost(maxX, max, 1, i); ghost(fMinX, fMin, -1, i); }
+      regs.push({ x: p, y: ph, type: 1 }); zz.push({ x: p, y: ph, ghost: false });
+      py = ph; px = p; os = 1; max = ph; min = ph;
+    }
+    if (pl) {
+      if (osP === 0) ghost(maxX, max, 1, i);
+      else if (pl > min) { ghost(minX, min, -1, i); ghost(fMaxX, fMax, 1, i); }
+      regs.push({ x: p, y: pl, type: -1 }); zz.push({ x: p, y: pl, ghost: false });
+      py = pl; px = p; os = 0; max = pl; min = pl;
+    }
+    if (cur) { lvl[i] = cur.y; lvlType[i] = cur.type; }
+  }
+  // the most recent, still moving estimate of the next reversal (redrawn on every new bar, like the original)
+  let est = null;
+  if (px >= 0 && px < n - 1) {
+    let x = px + 1;
+    for (let j = px + 1; j < n; j++) if (os === 1 ? c[j].l < c[x].l : c[j].h > c[x].h) x = j;
+    est = { x, y: os === 1 ? c[x].l : c[x].h, type: os === 1 ? -1 : 1 };
+  }
+  return { lvl, lvlType, regs, ghosts, zz, levels, est };
 }
 
 export const FEATURE_NAMES = [
@@ -133,6 +199,9 @@ export const FEATURE_NAMES = [
   'Buy Sell Signal – היפוך טרי',
   'Buy Sell Volume – מאזן קונים מול מוכרים',
   'Buy Sell Volume – היפוך טרי',
+  'Pivot LuxAlgo – מעל / מתחת לרמה',
+  'Pivot LuxAlgo – פריצה טרייה של הרמה',
+  'Pivot LuxAlgo – מרחק מהרמה',
 ];
 export const NF = FEATURE_NAMES.length;
 
@@ -173,6 +242,9 @@ export function features(ind, c, i, side, btc) {
   x[24] = side * ind.bsDir[i] * Math.exp(-ind.bsAge[i] / 4);
   x[25] = clip(side * ind.bvDelta[i] * 5, 2);
   x[26] = side * ind.bvDir[i] * Math.exp(-ind.bvAge[i] / 4);
+  x[27] = side * ind.pvSide[i];
+  x[28] = side * ind.pvSide[i] * Math.exp(-ind.pvAge[i] / 4);
+  x[29] = ind.pvSide[i] ? clip(side * ind.pvDist[i], 6) / 3 : 0;
   return x;
 }
 
@@ -217,6 +289,7 @@ export function crossKinds(ind, i, side) {
   if (ind.sslAge[i] === 0 && ind.sslDir[i] === side) k.push('ssl');
   if (ind.bsAge[i] === 0 && ind.bsDir[i] === side) k.push('bs');
   if (ind.bvAge[i] === 0 && ind.bvDir[i] === side) k.push('bv');
+  if (ind.pvAge[i] === 0 && ind.pvSide[i] === side) k.push('pv');
   return k;
 }
 
